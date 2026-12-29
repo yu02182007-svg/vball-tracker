@@ -1,0 +1,1639 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>排球寒假訓練｜W1 追蹤</title>
+  <!-- 載入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 載入繁體中文與數字清晰字體 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            court: '#1E3A8A',
+            courtLight: '#2563EB',
+            volley: '#F97316',
+            volleySoft: '#FFF7ED',
+            emeraldOk: '#10B981',
+            warnRed: '#EF4444',
+            bgCanvas: '#F1F5F9',
+          },
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans TC', 'system-ui', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* 隱藏橫向捲軸但保留流暢滑動 */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    /* 點擊觸控回饋 */
+    .tap-active:active {
+      transform: scale(0.97);
+    }
+    /* 閃爍提示（計時器結束時） */
+    @keyframes timerFlash {
+      0%, 100% { background-color: #1E3A8A; }
+      50% { background-color: #F97316; }
+    }
+    .timer-finished {
+      animation: timerFlash 0.6s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="bg-[#F1F5F9] text-slate-800 font-sans antialiased pb-28 selection:bg-orange-200">
+
+  <!-- 頂部固定精簡儀表板 -->
+  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm">
+    <div class="max-w-lg mx-auto px-4 pt-3 pb-2">
+      <!-- 標題與總完成度 -->
+      <div class="flex items-start justify-between gap-2">
+        <div class="min-w-0">
+          <h1 class="text-lg font-black text-[#1E3A8A] tracking-tight leading-tight flex items-center gap-1.5">
+            <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#F97316] text-white text-xs shadow-sm">🏐</span>
+            排球寒假訓練｜W1 追蹤
+          </h1>
+          <p class="text-[11px] font-medium text-slate-500 mt-0.5 truncate">
+            Phase 1 結構與煞車期・164cm / 63kg・副攻／舉對
+          </p>
+        </div>
+        <div class="text-right shrink-0">
+          <div id="total-percent-label" class="text-xl font-extrabold text-[#1E3A8A] leading-none">0%</div>
+          <div id="total-days-label" class="text-[10px] font-semibold text-slate-500 mt-1">完成 0/7 天</div>
+        </div>
+      </div>
+
+      <!-- 第一週總進度條 -->
+      <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden mt-2.5">
+        <div id="total-progress-bar" class="h-full bg-gradient-to-r from-[#1E3A8A] via-[#2563EB] to-[#10B981] transition-all duration-300 rounded-full" style="width: 0%;"></div>
+      </div>
+
+      <!-- 兩條核心提醒徽章 -->
+      <div class="flex items-center gap-1.5 mt-2 overflow-x-auto no-scrollbar">
+        <span class="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-orange-50 border border-orange-200 text-orange-700 text-[10px] font-bold">
+          🤫 靜音落地・定住 1 秒
+        </span>
+        <span class="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-50 border border-blue-200 text-[#1E3A8A] text-[10px] font-bold">
+          ⏱️ 負重 4 秒慢下快起（背包 5–8 kg）
+        </span>
+      </div>
+
+      <!-- 可滑動的 7 天＋基準分頁籤 -->
+      <nav id="tabs-container" class="flex items-center gap-1.5 mt-2.5 overflow-x-auto no-scrollbar pb-1" aria-label="訓練分頁"></nav>
+    </div>
+  </header>
+
+  <!-- 主內容區 -->
+  <main id="app-main" class="max-w-lg mx-auto px-3.5 pt-3.5 space-y-3.5"></main>
+
+  <!-- Toast 輕提示 -->
+  <div id="toast" class="fixed top-28 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-200 bg-slate-900/90 text-white text-xs font-semibold px-4 py-2 rounded-full shadow-lg">
+    已複製
+  </div>
+
+  <!-- 重置確認彈窗（不使用 confirm()） -->
+  <div id="reset-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white w-full max-w-xs rounded-2xl p-5 shadow-2xl border border-slate-100">
+      <h3 class="text-base font-extrabold text-slate-900">確定要重置第一週紀錄？</h3>
+      <p class="text-xs text-slate-500 mt-1.5 leading-relaxed">
+        這會清除所有基準測試數據、7 天打勾進度、背包重量與個人備註，且無法復原。
+      </p>
+      <div class="flex items-center gap-2 mt-4">
+        <button id="cancel-reset-btn" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-sm font-bold tap-active">取消</button>
+        <button id="confirm-reset-btn" class="flex-1 py-2.5 rounded-xl bg-[#EF4444] text-white text-sm font-bold shadow-sm tap-active">確定重置</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 底部固定展開／收合浮動工具列（倒數計時器 ＋ 4 秒離心節拍器） -->
+  <div id="floating-tool" class="fixed bottom-0 inset-x-0 z-40">
+    <div class="max-w-lg mx-auto px-2 pb-2">
+      <div class="bg-[#1E3A8A] text-white rounded-2xl shadow-2xl border border-blue-800/60 overflow-hidden transition-all duration-200">
+        <!-- 工具列收合標題列 -->
+        <div class="flex items-center justify-between px-3.5 py-2.5">
+          <button id="toggle-drawer-btn" class="flex items-center gap-2 text-left flex-1 min-w-0">
+            <span id="drawer-status-dot" class="w-2.5 h-2.5 rounded-full bg-orange-400 shrink-0"></span>
+            <span class="text-xs font-bold tracking-wide truncate" id="mini-tool-summary">工具箱：倒數計時 / 4秒離心節拍</span>
+          </button>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="mini-start-btn" class="hidden px-2.5 py-1 rounded-lg bg-[#F97316] text-white text-xs font-bold tap-active">開始</button>
+            <button id="expand-arrow-btn" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold tap-active" aria-label="展開或收合工具列">
+              ▲ 展開
+            </button>
+          </div>
+        </div>
+
+        <!-- 展開後內容 -->
+        <div id="drawer-body" class="hidden border-t border-white/15 bg-slate-900/20 px-3.5 pt-2.5 pb-3.5">
+          <!-- 分頁切換：倒數計時器 / 4秒離心節拍 -->
+          <div class="grid grid-cols-2 gap-1.5 bg-white/10 p-1 rounded-xl mb-3">
+            <button id="tool-tab-timer" class="py-1.5 rounded-lg text-xs font-bold bg-white text-[#1E3A8A] shadow-sm transition">⏱️ 休息倒數計時</button>
+            <button id="tool-tab-tempo" class="py-1.5 rounded-lg text-xs font-bold text-white/80 hover:text-white transition">🎵 4 秒離心節拍</button>
+          </div>
+
+          <!-- 區塊 A：倒數計時器 -->
+          <div id="panel-timer">
+            <div class="flex items-center justify-between gap-3">
+              <div id="timer-display" class="text-4xl font-black tabular-nums tracking-tight text-white">01:30</div>
+              <div class="flex items-center gap-2">
+                <button id="timer-start-btn" class="px-4 py-2 rounded-xl bg-[#F97316] hover:bg-orange-500 text-white text-xs font-extrabold shadow tap-active">開始</button>
+                <button id="timer-reset-btn" class="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold tap-active">歸零</button>
+              </div>
+            </div>
+            <div class="grid grid-cols-7 gap-1 mt-3">
+              <button data-sec="30" class="preset-sec-btn py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold tap-active">30s</button>
+              <button data-sec="45" class="preset-sec-btn py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold tap-active">45s</button>
+              <button data-sec="60" class="preset-sec-btn py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold tap-active">60s</button>
+              <button data-sec="90" class="preset-sec-btn py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold tap-active">90s</button>
+              <button data-sec="120" class="preset-sec-btn py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold tap-active">2分</button>
+              <button data-sec="150" class="preset-sec-btn py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold tap-active">2.5分</button>
+              <button data-sec="180" class="preset-sec-btn py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold tap-active">3分</button>
+            </div>
+          </div>
+
+          <!-- 區塊 B：4 秒離心節拍引導 -->
+          <div id="panel-tempo" class="hidden">
+            <div class="flex items-center gap-3">
+              <!-- 視覺進度環 -->
+              <div class="relative w-20 h-20 shrink-0 flex items-center justify-center">
+                <svg class="w-20 h-20 -rotate-90" viewBox="0 0 80 80">
+                  <circle cx="40" cy="40" r="34" fill="none" stroke="rgba(255,255,255,0.18)" stroke-width="6"></circle>
+                  <circle id="tempo-ring" cx="40" cy="40" r="34" fill="none" stroke="#F97316" stroke-width="6" stroke-linecap="round" stroke-dasharray="213.6" stroke-dashoffset="0"></circle>
+                </svg>
+                <span id="tempo-num" class="absolute text-2xl font-black tabular-nums">4</span>
+              </div>
+              <div class="flex-1 min-w-0">
+                <div id="tempo-phase-label" class="text-lg font-black text-orange-300 leading-tight">準備開始</div>
+                <div id="tempo-sub-label" class="text-[11px] text-white/75 mt-0.5">下放 4→3→2→1 → 停住 1 秒 → 爆發起！</div>
+                <div class="flex items-center gap-2 mt-2">
+                  <span class="text-[11px] font-semibold text-white/80">次數:</span>
+                  <input id="tempo-target-reps" type="number" min="1" max="30" value="8" class="w-12 px-1.5 py-0.5 rounded bg-white/15 border border-white/25 text-center text-xs font-bold text-white" />
+                  <span id="tempo-rep-progress" class="text-[11px] font-bold text-emerald-300">0 / 8</span>
+                </div>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 mt-3">
+              <button id="tempo-start-btn" class="flex-1 py-2 rounded-xl bg-[#F97316] hover:bg-orange-500 text-white text-xs font-extrabold shadow tap-active">開始節拍引導</button>
+              <button id="tempo-reset-btn" class="px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold tap-active">重置</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==============================
+    // 1. 靜態課表資料定義（完整一字不漏）
+    // ==============================
+    const STORAGE_KEY = 'volley_winter_w1_tracker_v1';
+
+    const WARMUP_ITEMS = [
+      { id: 'w1', text: '開合跳 2 分鐘' },
+      { id: 'w2', text: '髖關節 90/90 旋轉 各 10 次' },
+      { id: 'w3', text: '弓箭步轉體 各 8 次' },
+      { id: 'w4', text: '踝關節靠牆前推 各 15 次' },
+      { id: 'w5', text: '彈震式墊腳跳（Pogo Jumps）2 組 × 20 下' },
+    ];
+
+    const WATER_SLOTS = [
+      { id: 'h1', time: '09:00', text: '起床 300ml＋第 1 瓶，12:00 前喝完' },
+      { id: 'h2', time: '12:30', text: '第 2 瓶，17:00 前喝完' },
+      { id: 'h3', time: '17:00', text: '第 3 瓶，21:00 前喝完' },
+      { id: 'h4', time: '21:30', text: '總量確認 2,400–2,700ml（週三打球日再 +300–500ml；22:00 後僅小口潤喉）' },
+    ];
+
+    const PROTEIN_OPTIONS = [
+      '午飯後超商雞胸肉＋無糖豆漿',
+      '茶葉蛋 2 顆＋無糖豆漿',
+      '週三賽後雞胸肉＋香蕉或小地瓜',
+    ];
+
+    const DAYS_DATA = [
+      {
+        id: 'mon',
+        shortLabel: '週一',
+        title: '煞車轉換與最大垂直起跳',
+        subtitle: '高 CNS｜65 分鐘',
+        fatigue: '★★★★★',
+        rule: '第 1 天先去「基準」分頁完成三項基準測試（＋站立摸高與體重）！跳躍組間強制休足，每跳 100% 意志力，發出巨響即失敗。',
+        hasJumpToBase: true,
+        hasWarmup: true,
+        exercises: [
+          {
+            id: 'mon_0',
+            name: '0. 第 1 天三項基準測試（站立摸高、原地摸高、兩步助跑摸高、立定跳遠）',
+            sets: 1,
+            prescription: '完成並填寫數據',
+            note: '點擊右側按鈕可直接前往「基準」分頁輸入數字。',
+            linkToBase: true,
+          },
+          {
+            id: 'mon_1',
+            name: '1. 椅子跳深「靜音煞車」（Depth Drop & Stick）',
+            sets: 5,
+            prescription: '5 組 × 5 下',
+            note: '站上穩固椅子走下，雙腳觸地像貓無聲煞停、重心死鎖 2 秒。',
+            restSec: 150,
+            restLabel: '休 2.5 分',
+          },
+          {
+            id: 'mon_2',
+            name: '2. 兩步助跑煞車起跳摸牆（Approach Jump）',
+            sets: 5,
+            prescription: '5 組 × 4 下',
+            note: '倒數第二步跨大、最後一步腳跟先著地狠狠「插進地板」煞車，把衝力轉向上；每跳停 5 秒重設。',
+            restSec: 180,
+            restLabel: '休 3 分',
+          },
+          {
+            id: 'mon_3',
+            name: '3. 爆發式深蹲跳（靜音落地）',
+            sets: 4,
+            prescription: '4 組 × 6 下',
+            note: '蹲底停 1 秒消除慣性，全力起跳、落地無聲定住。',
+            restSec: 120,
+            restLabel: '休 2 分',
+          },
+          {
+            id: 'mon_4',
+            name: '4. 單腳落地穩定跳（Single-Leg Hop & Stick）',
+            sets: 3,
+            prescription: '3 組 × 每腳 6 下',
+            note: '往前跳一步用單腳落地定住 3 秒，專治落地重心歪斜。',
+            restSec: 90,
+            restLabel: '休 90 秒',
+          },
+          {
+            id: 'mon_5',
+            name: '5. 靠牆墊腳靜蹲（抱背包 5–8 kg）',
+            sets: 3,
+            prescription: '3 組 × 45 秒',
+            note: '強化髕骨肌腱，點右側按鈕啟動 45 秒計時。',
+            restSec: 45,
+            restLabel: '計時 45s',
+          },
+        ],
+      },
+      {
+        id: 'tue',
+        shortLabel: '週二',
+        title: '空中拉弓、胸椎解鎖與扣球鞭打',
+        subtitle: '60 分鐘',
+        fatigue: '★★★★☆',
+        rule: '胸椎先打開再鞭打；毛巾破空聲刻意拉高到「頭頂略前上方、手臂接近伸直」，避免在胸前硬甩。',
+        hasWarmup: true,
+        exercises: [
+          {
+            id: 'tue_1',
+            name: '1. 胸椎開書伸展（Open Book）＋跪姿胸椎下壓（手肘架椅子）',
+            sets: 3,
+            prescription: '各 3 組 × 12 下',
+            note: '必做在訓練最前面，解鎖胸椎。',
+          },
+          {
+            id: 'tue_2',
+            name: '2. 毛巾扣球鞭打訓練（Towel Whip Drill）',
+            sets: 4,
+            prescription: '4 組 × 每邊 10 下',
+            note: '模擬空中拉弓→收腹→揮臂，把「啪！」聲拉高到頭頂略前上方（手臂接近伸直）。',
+          },
+          {
+            id: 'tue_3',
+            name: '3. 擊掌伏地挺身（或爆發離地）',
+            sets: 5,
+            prescription: '5 組 × 6–8 下',
+            note: '追求推起速度。',
+            restSec: 120,
+            restLabel: '休 2 分',
+          },
+          {
+            id: 'tue_4',
+            name: '4. 背包單手划船（手扶椅子，5–8 kg）',
+            sets: 4,
+            prescription: '4 組 × 每邊 10–12 下',
+            note: '頂峰停 1 秒夾緊肩胛骨。',
+            restSec: 90,
+            restLabel: '休 90 秒',
+          },
+          {
+            id: 'tue_5',
+            name: '5. 超人轉折刀（Arch-to-Hollow Snaps / V-Ups）',
+            sets: 4,
+            prescription: '4 組 × 12 下',
+            note: '模擬空中挺腰拉弓瞬間收腹。',
+          },
+          {
+            id: 'tue_6',
+            name: '6. 負重斜向劈砍（抱背包站姿斜線轉體）',
+            sets: 4,
+            prescription: '4 組 × 每邊 12 下',
+            note: '舉對斜線攻擊腹斜肌爆發。',
+          },
+        ],
+      },
+      {
+        id: 'wed',
+        shortLabel: '週三',
+        title: '白天護膝激活＋晚上 19:00–21:00 排球實戰',
+        subtitle: '白天 20 分鐘＋實戰',
+        fatigue: '★★★☆☆',
+        rule: '白天絕對不做力竭訓練！今晚重點驗收「最後一步煞車腳踩穩」與「雙腳同時靜音落地」，晚餐提前至 17:00–17:30 吃約 1 碗飯。',
+        hasWarmup: false,
+        exercises: [
+          {
+            id: 'wed_1',
+            section: '白天護膝激活（20 分鐘）',
+            name: '1. 靠牆靜蹲（無負重）',
+            sets: 3,
+            prescription: '3 組 × 45 秒',
+            note: '喚醒肌腱、降低晚上膝蓋衝擊。',
+            restSec: 45,
+            restLabel: '計時 45s',
+          },
+          {
+            id: 'wed_2',
+            name: '2. 靠牆天使（Wall Angels）',
+            sets: 3,
+            prescription: '3 組 × 15 下',
+            note: '打開肩膀與胸椎。',
+          },
+          {
+            id: 'wed_3',
+            name: '3. 彈震墊腳跳（Pogo Jumps）',
+            sets: 2,
+            prescription: '2 組 × 20 下',
+            note: '喚醒腳踝彈性。',
+          },
+          {
+            id: 'wed_4',
+            section: '晚間 19:00–21:00 實戰與賽後檢核',
+            name: '4. 賽前晚餐：17:00–17:30 前完食',
+            sets: 1,
+            prescription: '約 1 碗飯',
+            note: '避免打球胃脹沒力。',
+          },
+          {
+            id: 'wed_5',
+            name: '5. 實戰意識①：助跑最後一步「煞車腳踩穩」',
+            sets: 1,
+            prescription: '全程意識檢核',
+            note: '寧可慢 10%，也要把衝力轉向上。',
+          },
+          {
+            id: 'wed_6',
+            name: '6. 實戰意識②：攔網／攻擊落地強制「雙腳同時落地、膝蓋微彎吸震」',
+            sets: 1,
+            prescription: '全程意識檢核',
+            note: '減少單腳扭傷與膝蓋衝擊。',
+          },
+          {
+            id: 'wed_7',
+            name: '7. 賽後補能（21:00 後 30 分鐘內）',
+            sets: 1,
+            prescription: '雞胸肉 1 份＋香蕉或小地瓜',
+            note: '另再多補 300–500ml 水。',
+          },
+          {
+            id: 'wed_8',
+            name: '8. 賽後伸展 15 分鐘',
+            sets: 1,
+            prescription: '小腿、大腿前側、胸大肌',
+            note: '搭配溫水澡幫助降溫助眠。',
+            restSec: 60,
+            restLabel: '計時 60s',
+          },
+        ],
+      },
+      {
+        id: 'thu',
+        shortLabel: '週四',
+        title: '上肢推拉肌力、肩袖防傷與滯空核心',
+        subtitle: '60 分鐘',
+        fatigue: '★★★★☆',
+        rule: '週三打完球，這天讓雙腿完整休息修復，專攻過頭攔網力量與滯空核心。',
+        hasWarmup: true,
+        exercises: [
+          {
+            id: 'thu_1',
+            name: '1. 下斜伏地挺身（腳架椅子＋背包 5–8 kg）',
+            sets: 4,
+            prescription: '4 組 × 10–12 下',
+            note: '強化扣球推力與上胸。',
+          },
+          {
+            id: 'thu_2',
+            name: '2. 派克伏地挺身（Pike Push-up）或靠牆倒立撐',
+            sets: 4,
+            prescription: '4 組 × 8–10 下',
+            note: '過頭攔網與網前對抗力量。',
+          },
+          {
+            id: 'thu_3',
+            name: '3. 俯臥超人拉背（Prone Y-T-W-L）',
+            sets: 4,
+            prescription: '4 組 × 12 下',
+            note: '強化下斜方肌與旋轉肌袖。',
+          },
+          {
+            id: 'thu_4',
+            name: '4. 空心撐體（Hollow Body Hold）',
+            sets: 4,
+            prescription: '4 組 × 50–60 秒',
+            note: '下背死貼地面，空中滯空核心本體。',
+            restSec: 60,
+            restLabel: '計時 60s',
+          },
+          {
+            id: 'thu_5',
+            name: '5. 單手側棒式＋轉體穿針',
+            sets: 3,
+            prescription: '3 組 × 每邊 45 秒',
+            note: '核心側鏈穩定不塌腰。',
+            restSec: 45,
+            restLabel: '計時 45s',
+          },
+        ],
+      },
+      {
+        id: 'fri',
+        shortLabel: '週五',
+        title: '單腳離心煞車與絕對肌力',
+        subtitle: '重背包｜70 分鐘',
+        fatigue: '★★★★★',
+        rule: '全週最痛苦的一天！所有下肢離心必須嚴格執行「4 秒慢下快起」（可開啟底部「4 秒離心節拍器」跟著數！），第 1 週背包先從 5–8 kg 紮實做起。',
+        hasWarmup: true,
+        exercises: [
+          {
+            id: 'fri_1',
+            name: '1. 4 秒離心保加利亞分腿蹲（後腳架椅子＋背包）',
+            sets: 5,
+            prescription: '5 組 × 每腳 8 下',
+            note: '慢數 4 秒下放到底、停 1 秒、爆發站起。',
+            restSec: 150,
+            restLabel: '休 2.5 分',
+          },
+          {
+            id: 'fri_2',
+            name: '2. 單腳椅面臀推（骨盆放背包）',
+            sets: 4,
+            prescription: '4 組 × 每腳 12 下',
+            note: '頂峰夾緊 2 秒。',
+            restSec: 90,
+            restLabel: '休 90 秒',
+          },
+          {
+            id: 'fri_3',
+            name: '3. 滑行腿後勾（穿襪子踩毛巾）',
+            sets: 4,
+            prescription: '4 組 × 10–12 下',
+            note: '慢放 3 秒，強化煞車腿後肌。',
+            restSec: 90,
+            restLabel: '休 90 秒',
+          },
+          {
+            id: 'fri_4',
+            name: '4. 背包單腳硬舉（Single-Leg RDL）',
+            sets: 3,
+            prescription: '3 組 × 每腳 10 下',
+            note: '臀腿後側＋單腳落地平衡。',
+          },
+          {
+            id: 'fri_5',
+            name: '5. 單腳提踵（站書本邊緣，抱背包）',
+            sets: 4,
+            prescription: '4 組 × 每腳 15 下',
+            note: '下放 3 秒到底、爆發頂起。',
+          },
+        ],
+      },
+      {
+        id: 'sat',
+        shortLabel: '週六',
+        title: '舉對專項連跳與五局魔鬼循環',
+        subtitle: '60 分鐘',
+        fatigue: '★★★★☆',
+        rule: '強化連續起跳頻率與右翼攔網穩定度，落地維持靜音控制。',
+        hasWarmup: true,
+        exercises: [
+          {
+            id: 'sat_1',
+            name: '1. 連續彈跳（Stiff-Legged Pogo Jumps）',
+            sets: 4,
+            prescription: '4 組 × 25 下',
+            note: '膝蓋微彎鎖死，純靠腳踝彈性。',
+            restSec: 90,
+            restLabel: '休 90 秒',
+          },
+          {
+            id: 'sat_2',
+            name: '2. 橫移兩步＋攔網連跳（舉對右翼攔網模擬）',
+            sets: 5,
+            prescription: '5 組 × 6 次來回',
+            note: '橫移兩步→雙腳急停垂直摸高→靜音落地→立刻反向橫移再跳。',
+            restSec: 120,
+            restLabel: '休 2 分',
+          },
+          {
+            id: 'sat_3',
+            name: '3. 膝蓋收腹跳（Tuck Jumps）',
+            sets: 3,
+            prescription: '3 組 × 8 下',
+            note: '空中收腹拉膝，靜音落地。',
+            restSec: 120,
+            restLabel: '休 2 分',
+          },
+          {
+            id: 'sat_4',
+            name: '4. 五局魔鬼體能循環（不休息連做，輪間休 2 分鐘，共 4 輪）',
+            sets: 4,
+            prescription: '4 輪循環（每點 1 格完成 1 輪）',
+            note: '波比跳起跳摸高 10 下 → 折刀仰臥起坐 15 下 → 快速原地攔網連跳 15 下 → 登山者衝刺 30 秒。',
+            restSec: 120,
+            restLabel: '休 2 分',
+          },
+        ],
+      },
+      {
+        id: 'sun',
+        shortLabel: '週日',
+        title: '深層活動度與離心護膝',
+        subtitle: '50 分鐘｜不可跳過',
+        fatigue: '★★☆☆☆',
+        rule: '肌肉與神經是在休息修復時變強的；今天不做高衝擊跳躍，把關節角度徹底打開。',
+        hasWarmup: false,
+        exercises: [
+          {
+            id: 'sun_1',
+            name: '1. 慢速離心深蹲（無負重，5 秒下、底部停 2 秒）',
+            sets: 3,
+            prescription: '3 組 × 12 下',
+            note: '穩定控制膝蓋軌跡與腳踝角度。',
+          },
+          {
+            id: 'sun_2',
+            name: '2. 胸椎旋轉伸展（Open Book）＋貓牛式',
+            sets: 1,
+            prescription: '各 15 次',
+            note: '放鬆扣球後緊繃的胸背。',
+          },
+          {
+            id: 'sun_3',
+            name: '3. 髖屈肌弓箭步伸展＋股四頭肌＋小腿靠牆深層拉筋',
+            sets: 2,
+            prescription: '每邊 60 秒 × 2 組',
+            note: '深度拉開下半身張力。',
+            restSec: 60,
+            restLabel: '計時 60s',
+          },
+          {
+            id: 'sun_4',
+            name: '4. 徒手按壓放鬆（大腿前側、臀部、小腿、闊背肌與胸小肌）',
+            sets: 1,
+            prescription: '15 分鐘',
+            note: '標籤提醒：完整按壓 15 分鐘，隔天週一彈跳才會輕盈。',
+            restSec: 180,
+            restLabel: '計時 3 分',
+          },
+        ],
+      },
+    ];
+
+    // ==============================
+    // 2. 狀態管理與 localStorage
+    // ==============================
+    function createEmptyState() {
+      const days = {};
+      DAYS_DATA.forEach((d) => {
+        const warmup = {};
+        if (d.hasWarmup) {
+          WARMUP_ITEMS.forEach((w) => (warmup[w.id] = false));
+        }
+        const exercises = {};
+        d.exercises.forEach((ex) => {
+          exercises[ex.id] = {
+            done: false,
+            sets: Array(ex.sets).fill(false),
+            note: '',
+          };
+        });
+        days[d.id] = {
+          warmupOpen: true,
+          warmup,
+          exercises,
+          water: { h1: false, h2: false, h3: false, h4: false },
+          proteinTag: '',
+          proteinHome: false,
+          sleepTimeOk: false,
+          wakeTimeOk: false,
+        };
+      });
+
+      return {
+        activeTab: 'base',
+        baseDone: false,
+        baseline: {
+          weight: '',
+          standingReach: '',
+          verticalReach: '',
+          approachReach: '',
+          broadJump: '',
+        },
+        days,
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return createEmptyState();
+        const parsed = JSON.parse(raw);
+        const fresh = createEmptyState();
+        // 安全合併，避免缺少新欄位
+        return {
+          ...fresh,
+          ...parsed,
+          baseline: { ...fresh.baseline, ...(parsed.baseline || {}) },
+          days: Object.keys(fresh.days).reduce((acc, k) => {
+            const fd = fresh.days[k];
+            const pd = (parsed.days && parsed.days[k]) || {};
+            const mergedEx = {};
+            Object.keys(fd.exercises).forEach((exId) => {
+              const fe = fd.exercises[exId];
+              const pe = (pd.exercises && pd.exercises[exId]) || {};
+              mergedEx[exId] = {
+                done: Boolean(pe.done),
+                sets: Array.isArray(pe.sets) && pe.sets.length === fe.sets.length ? pe.sets : fe.sets,
+                note: pe.note || '',
+              };
+            });
+            acc[k] = {
+              warmupOpen: pd.warmupOpen !== undefined ? pd.warmupOpen : true,
+              warmup: { ...fd.warmup, ...(pd.warmup || {}) },
+              exercises: mergedEx,
+              water: { ...fd.water, ...(pd.water || {}) },
+              proteinTag: pd.proteinTag || '',
+              proteinHome: Boolean(pd.proteinHome),
+              sleepTimeOk: Boolean(pd.sleepTimeOk),
+              wakeTimeOk: Boolean(pd.wakeTimeOk),
+            };
+            return acc;
+          }, {}),
+        };
+      } catch (e) {
+        return createEmptyState();
+      }
+    }
+
+    let state = loadState();
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        // 忽略無痕模式儲存異常
+      }
+    }
+
+    // ==============================
+    // 3. 進度計算工具
+    // ==============================
+    function getDayStats(dayId) {
+      const def = DAYS_DATA.find((d) => d.id === dayId);
+      const st = state.days[dayId];
+      let total = 0;
+      let done = 0;
+
+      if (def.hasWarmup) {
+        WARMUP_ITEMS.forEach((w) => {
+          total++;
+          if (st.warmup[w.id]) done++;
+        });
+      }
+      def.exercises.forEach((ex) => {
+        total++;
+        if (st.exercises[ex.id].done) done++;
+      });
+      // 飲水 4 瓶
+      WATER_SLOTS.forEach((slot) => {
+        total++;
+        if (st.water[slot.id]) done++;
+      });
+      // 蛋白 2 項（外掛標籤＋家常菜原則）
+      total += 2;
+      if (st.proteinTag) done++;
+      if (st.proteinHome) done++;
+      // 睡眠 2 項
+      total += 2;
+      if (st.sleepTimeOk) done++;
+      if (st.wakeTimeOk) done++;
+
+      const pct = total === 0 ? 0 : Math.round((done / total) * 100);
+      return { done, total, pct };
+    }
+
+    function getTotalStats() {
+      let total = 1; // 含 Day 1 基準測試
+      let done = state.baseDone ? 1 : 0;
+      let daysCompleted = 0;
+
+      DAYS_DATA.forEach((d) => {
+        const s = getDayStats(d.id);
+        total += s.total;
+        done += s.done;
+        if (s.pct === 100) daysCompleted++;
+      });
+
+      return {
+        done,
+        total,
+        pct: total === 0 ? 0 : Math.round((done / total) * 100),
+        daysCompleted,
+      };
+    }
+
+    // ==============================
+    // 4. Toast 提示
+    // ==============================
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('opacity-0');
+      el.classList.add('opacity-100');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.remove('opacity-100');
+        el.classList.add('opacity-0');
+      }, 1900);
+    }
+
+    // ==============================
+    // 5. 渲染頂部儀表板與分頁籤
+    // ==============================
+    function renderHeader() {
+      const totals = getTotalStats();
+      document.getElementById('total-percent-label').textContent = `${totals.pct}%`;
+      document.getElementById('total-days-label').textContent = `完成 ${totals.daysCompleted}/7 天`;
+      document.getElementById('total-progress-bar').style.width = `${totals.pct}%`;
+
+      const tabsEl = document.getElementById('tabs-container');
+      const tabs = [
+        { id: 'base', label: '基準', dotDone: state.baseDone, pctText: state.baseDone ? '✓' : '' },
+        ...DAYS_DATA.map((d) => {
+          const s = getDayStats(d.id);
+          return {
+            id: d.id,
+            label: d.shortLabel,
+            dotDone: s.pct === 100,
+            hasProgress: s.pct > 0,
+            pctText: s.pct > 0 ? `${s.pct}%` : '',
+          };
+        }),
+      ];
+
+      tabsEl.innerHTML = tabs
+        .map((t) => {
+          const isActive = state.activeTab === t.id;
+          const activeCls = isActive
+            ? 'bg-[#1E3A8A] text-white shadow-sm border-[#1E3A8A]'
+            : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200/70';
+          const dotCls = t.dotDone
+            ? 'bg-[#10B981]'
+            : t.hasProgress
+            ? 'bg-[#F97316]'
+            : 'bg-slate-300';
+          return `
+            <button data-tab="${t.id}" class="tab-btn shrink-0 px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition tap-active ${activeCls}">
+              <span class="w-2 h-2 rounded-full ${isActive && t.dotDone ? 'bg-emerald-300' : isActive ? 'bg-orange-400' : dotCls}"></span>
+              <span>${t.label}</span>
+              ${t.pctText ? `<span class="text-[10px] opacity-85">${t.pctText}</span>` : ''}
+            </button>
+          `;
+        })
+        .join('');
+
+      tabsEl.querySelectorAll('.tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.activeTab = btn.dataset.tab;
+          saveState();
+          renderAll();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+      });
+    }
+
+    // ==============================
+    // 6. 渲染「基準」分頁
+    // ==============================
+    function computeBaselineMetrics() {
+      const b = state.baseline;
+      const sr = parseFloat(b.standingReach);
+      const vr = parseFloat(b.verticalReach);
+      const ar = parseFloat(b.approachReach);
+      const bj = parseFloat(b.broadJump);
+
+      const hasVert = !isNaN(sr) && !isNaN(vr);
+      const vertJump = hasVert ? vr - sr : null;
+
+      const hasConv = !isNaN(vr) && !isNaN(ar);
+      const approachDiff = hasConv ? ar - vr : null;
+
+      const vertNetDiff = !isNaN(vr) ? vr - 243 : null;
+      const appNetDiff = !isNaN(ar) ? ar - 243 : null;
+      const bjDiff = !isNaN(bj) ? bj - 245 : null;
+
+      return { vertJump, approachDiff, vertNetDiff, appNetDiff, bjDiff };
+    }
+
+    function updateBaselineMetricsDOM() {
+      const m = computeBaselineMetrics();
+      const setHtml = (id, html) => {
+        const el = document.getElementById(id);
+        if (el) el.innerHTML = html;
+      };
+
+      setHtml(
+        'metric-vert-jump',
+        m.vertJump !== null ? `${m.vertJump.toFixed(1)} <span class="text-xs font-bold">cm</span>` : '—'
+      );
+
+      if (m.approachDiff !== null) {
+        let badge = '';
+        if (m.approachDiff >= 8) {
+          badge = '<span class="inline-block mt-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold">綠燈達標 ≥8cm</span>';
+        } else if (m.approachDiff >= 4) {
+          badge = '<span class="inline-block mt-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-[10px] font-bold">仍可強化 4–7cm</span>';
+        } else {
+          badge = '<span class="inline-block mt-1 px-2 py-0.5 rounded-full bg-orange-100 text-orange-700 text-[10px] font-bold">煞車轉換待突破</span>';
+        }
+        setHtml(
+          'metric-approach-diff',
+          `${m.approachDiff >= 0 ? '+' : ''}${m.approachDiff.toFixed(1)} <span class="text-xs font-bold">cm</span><br>${badge}`
+        );
+      } else {
+        setHtml('metric-approach-diff', '—');
+      }
+
+      const fmtNet = (v) => (v !== null ? `${v >= 0 ? '+' : ''}${v.toFixed(1)}` : '—');
+      setHtml(
+        'metric-net-diff',
+        `<div class="text-xs font-bold text-slate-700">原地: <span class="text-[#1E3A8A]">${fmtNet(m.vertNetDiff)}</span> cm</div>
+         <div class="text-xs font-bold text-slate-700 mt-0.5">助跑: <span class="text-[#F97316]">${fmtNet(m.appNetDiff)}</span> cm</div>`
+      );
+
+      if (m.bjDiff !== null) {
+        const cls = m.bjDiff >= 0 ? 'text-emerald-600' : 'text-orange-600';
+        setHtml(
+          'metric-bj-diff',
+          `<span class="${cls}">${m.bjDiff >= 0 ? '+' : ''}${m.bjDiff.toFixed(1)} <span class="text-xs font-bold">cm</span></span>`
+        );
+      } else {
+        setHtml('metric-bj-diff', '—');
+      }
+    }
+
+    function renderBasePage(main) {
+      const b = state.baseline;
+      const dayCardsHtml = DAYS_DATA.map((d) => {
+        const s = getDayStats(d.id);
+        const barColor = s.pct === 100 ? 'bg-[#10B981]' : s.pct > 0 ? 'bg-[#F97316]' : 'bg-slate-200';
+        return `
+          <button data-goto="${d.id}" class="goto-day-btn bg-slate-50 hover:bg-blue-50 border border-slate-200 rounded-xl p-2 text-center transition tap-active">
+            <div class="text-xs font-extrabold text-slate-700">${d.shortLabel}</div>
+            <div class="text-[11px] font-bold mt-0.5 ${s.pct === 100 ? 'text-[#10B981]' : 'text-[#1E3A8A]'}">${s.pct}%</div>
+            <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden mt-1">
+              <div class="h-full ${barColor}" style="width:${s.pct}%"></div>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      main.innerHTML = `
+        <!-- Day 1 基準測試記錄卡 -->
+        <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
+          <div class="flex items-start justify-between gap-2 mb-3">
+            <div>
+              <span class="inline-block px-2 py-0.5 rounded-full bg-blue-50 text-[#1E3A8A] text-[10px] font-extrabold tracking-wide">DAY 1 BENCHMARK</span>
+              <h2 class="text-base font-black text-slate-900 mt-1">Day 1 三項基準測試記錄</h2>
+              <p class="text-[11px] text-slate-500 mt-0.5">輸入數字即自動儲存與換算，建議第 1、28、56 天各測一次</p>
+            </div>
+          </div>
+
+          <!-- 勾選已完成 -->
+          <label class="flex items-center gap-3 p-3 rounded-xl border ${state.baseDone ? 'bg-emerald-50 border-emerald-300' : 'bg-slate-50 border-slate-200'} cursor-pointer mb-3.5 tap-active">
+            <input id="base-done-checkbox" type="checkbox" ${state.baseDone ? 'checked' : ''} class="w-6 h-6 rounded-lg accent-[#10B981] shrink-0" />
+            <span class="text-sm font-extrabold ${state.baseDone ? 'text-emerald-800' : 'text-slate-800'}">已完成 Day 1 基準測試</span>
+          </label>
+
+          <!-- 輸入欄位 -->
+          <div class="space-y-2.5">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">今日體重 (kg)</label>
+              <input data-base-key="weight" type="number" inputmode="decimal" step="0.1" value="${b.weight}" placeholder="例如 63.0" class="base-input w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]" />
+              <p class="text-[10px] text-slate-500 mt-1">目前約 63 kg；寒假目標 59–61 kg，對照去年 58 kg</p>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">站立單手伸直摸高 (cm)</label>
+                <input data-base-key="standingReach" type="number" inputmode="decimal" step="0.5" value="${b.standingReach}" placeholder="約 212–218" class="base-input w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]" />
+                <p class="text-[10px] text-slate-500 mt-1">貼牆伸直測量</p>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">原地垂直起跳摸高 (cm)</label>
+                <input data-base-key="verticalReach" type="number" inputmode="decimal" step="0.5" value="${b.verticalReach}" placeholder="男網 243" class="base-input w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]" />
+                <p class="text-[10px] text-slate-500 mt-1">男網標準高度 243 cm</p>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">兩步助跑起跳摸高 (cm)</label>
+                <input data-base-key="approachReach" type="number" inputmode="decimal" step="0.5" value="${b.approachReach}" placeholder="輸入助跑摸高" class="base-input w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">立定跳遠 (cm)</label>
+                <input data-base-key="broadJump" type="number" inputmode="decimal" step="1" value="${b.broadJump}" placeholder="舊紀錄 245" class="base-input w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]" />
+                <p class="text-[10px] text-slate-500 mt-1">去年 58 kg 舊紀錄 245 cm</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- 即時自動計算指標區 -->
+          <div class="grid grid-cols-2 gap-2.5 mt-4">
+            <div class="p-3 rounded-xl bg-blue-50/80 border border-blue-100">
+              <div class="text-[10px] font-bold text-slate-500">原地垂直起跳</div>
+              <div id="metric-vert-jump" class="text-xl font-black text-[#1E3A8A] mt-0.5">—</div>
+            </div>
+            <div class="p-3 rounded-xl bg-orange-50/80 border border-orange-100">
+              <div class="text-[10px] font-bold text-slate-500">助跑轉換差值</div>
+              <div id="metric-approach-diff" class="text-xl font-black text-[#F97316] mt-0.5">—</div>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <div class="text-[10px] font-bold text-slate-500 mb-1">過男網 (243cm) 差值</div>
+              <div id="metric-net-diff">—</div>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <div class="text-[10px] font-bold text-slate-500">立定跳遠 vs 245cm</div>
+              <div id="metric-bj-diff" class="text-xl font-black text-slate-800 mt-0.5">—</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 第一週 7 天進度概覽卡 -->
+        <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
+          <div class="flex items-center justify-between mb-2.5">
+            <h2 class="text-sm font-black text-slate-900">第一週 7 天進度概覽</h2>
+            <span class="text-[10px] font-semibold text-slate-500">點擊直接跳轉</span>
+          </div>
+          <div class="grid grid-cols-4 sm:grid-cols-7 gap-2">
+            ${dayCardsHtml}
+          </div>
+        </section>
+
+        <!-- 操作與報告區 -->
+        <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-2.5">
+          <button id="copy-report-btn" class="w-full py-3 rounded-xl bg-[#1E3A8A] hover:bg-blue-900 text-white text-sm font-extrabold shadow-sm flex items-center justify-center gap-2 tap-active">
+            📋 複製本週數據與完成報告
+          </button>
+          <button id="open-reset-modal-btn" class="w-full py-2.5 rounded-xl bg-white hover:bg-red-50 border border-red-200 text-[#EF4444] text-xs font-bold tap-active">
+            重置第一週紀錄
+          </button>
+        </section>
+
+        <!-- 紅燈警訊提醒卡 -->
+        <section class="bg-red-50 rounded-2xl p-4 border border-red-200 shadow-sm">
+          <div class="flex items-start gap-2.5">
+            <span class="text-lg leading-none">🚨</span>
+            <div>
+              <h3 class="text-xs font-black text-[#EF4444]">紅燈警訊提醒</h3>
+              <p class="text-xs text-red-900/90 mt-1 leading-relaxed">
+                肌肉痠痛可照練；若出現<strong>「膝蓋正下方肌腱刺痛、腳踝關節卡痛、扣球揮臂肩膀前側銳痛」</strong>，立刻將跳躍改為靠牆靜蹲或上肢訓練。
+              </p>
+            </div>
+          </div>
+        </section>
+      `;
+
+      updateBaselineMetricsDOM();
+
+      document.getElementById('base-done-checkbox').addEventListener('change', (e) => {
+        state.baseDone = e.target.checked;
+        saveState();
+        renderHeader();
+        e.target.closest('label').className = `flex items-center gap-3 p-3 rounded-xl border ${state.baseDone ? 'bg-emerald-50 border-emerald-300' : 'bg-slate-50 border-slate-200'} cursor-pointer mb-3.5 tap-active`;
+      });
+
+      main.querySelectorAll('.base-input').forEach((inp) => {
+        inp.addEventListener('input', (e) => {
+          state.baseline[e.target.dataset.baseKey] = e.target.value;
+          saveState();
+          updateBaselineMetricsDOM();
+        });
+      });
+
+      main.querySelectorAll('.goto-day-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.activeTab = btn.dataset.goto;
+          saveState();
+          renderAll();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+      });
+
+      document.getElementById('copy-report-btn').addEventListener('click', copyWeeklyReport);
+      document.getElementById('open-reset-modal-btn').addEventListener('click', () => {
+        document.getElementById('reset-modal').classList.remove('hidden');
+        document.getElementById('reset-modal').classList.add('flex');
+      });
+    }
+
+    function copyWeeklyReport() {
+      const b = state.baseline;
+      const m = computeBaselineMetrics();
+      const totals = getTotalStats();
+      const lines = [
+        '【排球寒假訓練｜W1 數據與進度報告】',
+        `總完成度：${totals.pct}%（完整完成 ${totals.daysCompleted}/7 天）`,
+        '',
+        '◆ Day 1 基準測試：',
+        `- 體重：${b.weight || '未填'} kg`,
+        `- 站立摸高：${b.standingReach || '未填'} cm`,
+        `- 原地摸高：${b.verticalReach || '未填'} cm（垂直起跳：${m.vertJump !== null ? m.vertJump.toFixed(1) + ' cm' : '—'}）`,
+        `- 兩步助跑摸高：${b.approachReach || '未填'} cm（轉換差值：${m.approachDiff !== null ? (m.approachDiff >= 0 ? '+' : '') + m.approachDiff.toFixed(1) + ' cm' : '—'}）`,
+        `- 立定跳遠：${b.broadJump || '未填'} cm（vs 245cm：${m.bjDiff !== null ? (m.bjDiff >= 0 ? '+' : '') + m.bjDiff.toFixed(1) + ' cm' : '—'}）`,
+        '',
+        '◆ 每日完成率：',
+        ...DAYS_DATA.map((d) => `- ${d.shortLabel}（${d.title}）：${getDayStats(d.id).pct}%`),
+      ];
+      const text = lines.join('\n');
+
+      // 使用 document.execCommand('copy') 確保 iFrame 環境相容
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('✅ 已複製本週報告，可直接貼上回傳！');
+      } catch (e) {
+        showToast('複製失敗，請手動選取');
+      }
+      document.body.removeChild(ta);
+    }
+
+    // ==============================
+    // 7. 渲染每日課表頁面（週一～週日）
+    // ==============================
+    function renderDayPage(main, dayId) {
+      const def = DAYS_DATA.find((d) => d.id === dayId);
+      const st = state.days[dayId];
+      const stats = getDayStats(dayId);
+
+      // 熱身區塊
+      let warmupHtml = '';
+      if (def.hasWarmup) {
+        const wDoneCount = WARMUP_ITEMS.filter((w) => st.warmup[w.id]).length;
+        warmupHtml = `
+          <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+            <button id="warmup-toggle-btn" class="w-full px-4 py-3 flex items-center justify-between text-left bg-slate-50/70 hover:bg-slate-100 transition">
+              <div class="flex items-center gap-2">
+                <span class="text-sm">🔥</span>
+                <span class="text-sm font-black text-slate-800">10 分鐘動態熱身</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${wDoneCount === WARMUP_ITEMS.length ? 'bg-emerald-100 text-emerald-700' : 'bg-orange-100 text-orange-700'}">${wDoneCount}/${WARMUP_ITEMS.length}</span>
+              </div>
+              <span class="text-xs font-bold text-slate-500">${st.warmupOpen ? '收合 ▲' : '展開 ▼'}</span>
+            </button>
+            <div class="${st.warmupOpen ? 'block' : 'hidden'} p-3 space-y-2 border-t border-slate-100">
+              ${WARMUP_ITEMS.map((w) => `
+                <label class="flex items-center gap-3 p-2.5 rounded-xl border ${st.warmup[w.id] ? 'bg-emerald-50 border-emerald-200' : 'bg-white border-slate-200'} cursor-pointer tap-active">
+                  <input type="checkbox" data-warmup-id="${w.id}" ${st.warmup[w.id] ? 'checked' : ''} class="warmup-cb w-5 h-5 rounded accent-[#10B981] shrink-0" />
+                  <span class="text-xs font-semibold ${st.warmup[w.id] ? 'line-through text-emerald-700' : 'text-slate-700'}">${w.text}</span>
+                </label>
+              `).join('')}
+            </div>
+          </section>
+        `;
+      }
+
+      // 動作卡片
+      const exercisesHtml = def.exercises
+        .map((ex) => {
+          const exState = st.exercises[ex.id];
+          const sectionHeader = ex.section
+            ? `<div class="pt-2 pb-1 px-1 flex items-center gap-2">
+                 <span class="w-1.5 h-4 rounded-full bg-[#F97316]"></span>
+                 <h3 class="text-xs font-black text-[#1E3A8A] tracking-wide">${ex.section}</h3>
+               </div>`
+            : '';
+
+          const setsDotsHtml =
+            ex.sets > 1
+              ? `<div class="flex items-center flex-wrap gap-1.5 mt-2.5">
+                   <span class="text-[10px] font-bold text-slate-400 mr-0.5">逐組打勾：</span>
+                   ${exState.sets
+                     .map(
+                       (checked, idx) => `
+                       <button data-ex-id="${ex.id}" data-set-idx="${idx}" class="set-dot-btn w-8 h-8 rounded-xl border text-xs font-extrabold transition tap-active ${
+                         checked
+                           ? 'bg-[#10B981] border-[#10B981] text-white shadow-sm'
+                           : 'bg-slate-50 border-slate-300 text-slate-600 hover:border-[#1E3A8A]'
+                       }">
+                         ${checked ? '✓' : idx + 1}
+                       </button>`
+                     )
+                     .join('')}
+                 </div>`
+              : '';
+
+          const actionBtnHtml = ex.linkToBase
+            ? `<button data-goto-base="1" class="goto-base-btn px-2.5 py-1.5 rounded-lg bg-[#1E3A8A] text-white text-[11px] font-bold shadow-sm tap-active shrink-0">去基準頁 →</button>`
+            : ex.restSec
+            ? `<button data-start-timer="${ex.restSec}" class="quick-timer-btn px-2.5 py-1.5 rounded-lg bg-orange-50 hover:bg-orange-100 border border-orange-200 text-[#F97316] text-[11px] font-extrabold tap-active shrink-0">⏱ ${ex.restLabel}</button>`
+            : '';
+
+          return `
+            ${sectionHeader}
+            <article class="bg-white rounded-2xl p-3.5 shadow-sm border ${exState.done ? 'border-emerald-300 bg-emerald-50/20' : 'border-slate-200/80'} transition">
+              <div class="flex items-start gap-3">
+                <input type="checkbox" data-ex-cb="${ex.id}" ${exState.done ? 'checked' : ''} class="ex-main-cb mt-0.5 w-6 h-6 rounded-lg accent-[#10B981] shrink-0 cursor-pointer" />
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-start justify-between gap-2">
+                    <h4 class="text-sm font-extrabold leading-snug ${exState.done ? 'text-emerald-800 line-through' : 'text-slate-900'}">${ex.name}</h4>
+                  </div>
+                  <div class="flex items-center flex-wrap gap-2 mt-1.5">
+                    <span class="inline-flex px-2 py-0.5 rounded-md bg-blue-50 text-[#1E3A8A] text-[11px] font-bold">${ex.prescription}</span>
+                    ${actionBtnHtml}
+                  </div>
+                  <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">${ex.note}</p>
+                  ${setsDotsHtml}
+                  <div class="mt-2.5">
+                    <input type="text" data-ex-note="${ex.id}" value="${exState.note.replace(/"/g, '&quot;')}" placeholder="備註／背包重量(kg)或體感..." class="ex-note-input w-full px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px] text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#1E3A8A]" />
+                  </div>
+                </div>
+              </div>
+            </article>
+          `;
+        })
+        .join('');
+
+      // 恢復三寶檢核區
+      const recoveryHtml = `
+        <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-4">
+          <div class="flex items-center gap-2">
+            <span class="text-base">🔋</span>
+            <h3 class="text-sm font-black text-slate-900">每日恢復三寶檢核</h3>
+          </div>
+
+          <!-- 飲水 4 瓶 -->
+          <div>
+            <div class="text-xs font-extrabold text-[#1E3A8A] mb-1.5">💧 飲水 4 瓶檢查</div>
+            <div class="space-y-1.5">
+              ${WATER_SLOTS.map((slot) => `
+                <label class="flex items-start gap-2.5 p-2 rounded-xl border ${st.water[slot.id] ? 'bg-blue-50/70 border-blue-200' : 'bg-slate-50 border-slate-200'} cursor-pointer tap-active">
+                  <input type="checkbox" data-water-id="${slot.id}" ${st.water[slot.id] ? 'checked' : ''} class="water-cb mt-0.5 w-5 h-5 rounded accent-[#1E3A8A] shrink-0" />
+                  <span class="text-xs leading-snug text-slate-700"><strong class="text-[#1E3A8A]">${slot.time}</strong>：${slot.text}</span>
+                </label>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- 蛋白質達標 -->
+          <div>
+            <div class="text-xs font-extrabold text-[#F97316] mb-1.5">🥩 蛋白質達標（100–125g）</div>
+            <div class="flex flex-wrap gap-1.5 mb-2">
+              ${PROTEIN_OPTIONS.map((opt) => {
+                const selected = st.proteinTag === opt;
+                return `<button data-protein-opt="${opt}" class="protein-tag-btn px-2.5 py-1.5 rounded-xl border text-[11px] font-bold transition tap-active ${
+                  selected ? 'bg-[#F97316] border-[#F97316] text-white shadow-sm' : 'bg-orange-50/60 border-orange-200 text-orange-800 hover:bg-orange-100'
+                }">${selected ? '✓ ' : ''}${opt}</button>`;
+              }).join('')}
+            </div>
+            <label class="flex items-center gap-2.5 p-2.5 rounded-xl border ${st.proteinHome ? 'bg-emerald-50 border-emerald-200' : 'bg-slate-50 border-slate-200'} cursor-pointer tap-active">
+              <input id="protein-home-cb" type="checkbox" ${st.proteinHome ? 'checked' : ''} class="w-5 h-5 rounded accent-[#10B981] shrink-0" />
+              <span class="text-xs font-semibold text-slate-700">家常菜多夾原型肉蛋魚、加工品淺嚐 1 塊</span>
+            </label>
+          </div>
+
+          <!-- 睡眠達標 -->
+          <div>
+            <div class="text-xs font-extrabold text-[#10B981] mb-1.5">😴 睡眠達標（8–8.5 小時）</div>
+            <div class="space-y-1.5">
+              <label class="flex items-center gap-2.5 p-2.5 rounded-xl border ${st.sleepTimeOk ? 'bg-emerald-50 border-emerald-200' : 'bg-slate-50 border-slate-200'} cursor-pointer tap-active">
+                <input id="sleep-time-cb" type="checkbox" ${st.sleepTimeOk ? 'checked' : ''} class="w-5 h-5 rounded accent-[#10B981] shrink-0" />
+                <span class="text-xs font-semibold text-slate-700">23:30–00:00 前入睡（最晚 00:30）</span>
+              </label>
+              <label class="flex items-center gap-2.5 p-2.5 rounded-xl border ${st.wakeTimeOk ? 'bg-emerald-50 border-emerald-200' : 'bg-slate-50 border-slate-200'} cursor-pointer tap-active">
+                <input id="wake-time-cb" type="checkbox" ${st.wakeTimeOk ? 'checked' : ''} class="w-5 h-5 rounded accent-[#10B981] shrink-0" />
+                <span class="text-xs font-semibold text-slate-700">固定 07:30–08:30 起床</span>
+              </label>
+            </div>
+          </div>
+        </section>
+      `;
+
+      // 週一快速跳轉卡
+      const jumpCardHtml = def.hasJumpToBase
+        ? `<button id="mon-jump-base-btn" class="w-full flex items-center justify-between gap-2 px-4 py-3 rounded-2xl bg-gradient-to-r from-[#1E3A8A] to-blue-700 text-white shadow-sm tap-active">
+             <span class="text-xs font-extrabold text-left">📏 第 1 天先去「基準」分頁完成三項基準測試！</span>
+             <span class="px-2.5 py-1 rounded-lg bg-white/20 text-[11px] font-bold shrink-0">前往 →</span>
+           </button>`
+        : '';
+
+      main.innerHTML = `
+        <!-- 當日標題與進度 -->
+        <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="px-2 py-0.5 rounded-full bg-[#1E3A8A] text-white text-[10px] font-black">${def.shortLabel}</span>
+                <span class="text-[11px] font-bold text-slate-500">${def.subtitle}</span>
+                <span class="text-[11px] font-bold text-[#F97316]">疲勞 ${def.fatigue}</span>
+              </div>
+              <h2 class="text-base font-black text-slate-900 mt-1 leading-snug">${def.title}</h2>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="text-lg font-black ${stats.pct === 100 ? 'text-[#10B981]' : 'text-[#1E3A8A]'}">${stats.pct}%</div>
+              <div class="text-[10px] text-slate-500 font-semibold">${stats.done}/${stats.total}</div>
+            </div>
+          </div>
+          <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden mt-2.5">
+            <div class="h-full ${stats.pct === 100 ? 'bg-[#10B981]' : 'bg-[#F97316]'} transition-all duration-300" style="width:${stats.pct}%"></div>
+          </div>
+          <div class="mt-3 p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 leading-relaxed font-medium">
+            <strong class="text-amber-800">關鍵規則：</strong>${def.rule}
+          </div>
+        </section>
+
+        ${jumpCardHtml}
+        ${warmupHtml}
+
+        <!-- 主訓練動作列表 -->
+        <section class="space-y-2.5">
+          ${exercisesHtml}
+        </section>
+
+        ${recoveryHtml}
+      `;
+
+      // 綁定事件
+      if (def.hasJumpToBase) {
+        document.getElementById('mon-jump-base-btn').addEventListener('click', () => {
+          state.activeTab = 'base';
+          saveState();
+          renderAll();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+      }
+
+      if (def.hasWarmup) {
+        document.getElementById('warmup-toggle-btn').addEventListener('click', () => {
+          st.warmupOpen = !st.warmupOpen;
+          saveState();
+          renderDayPage(main, dayId);
+        });
+        main.querySelectorAll('.warmup-cb').forEach((cb) => {
+          cb.addEventListener('change', (e) => {
+            st.warmup[e.target.dataset.warmupId] = e.target.checked;
+            saveState();
+            renderAll();
+          });
+        });
+      }
+
+      main.querySelectorAll('.ex-main-cb').forEach((cb) => {
+        cb.addEventListener('change', (e) => {
+          const exId = e.target.dataset.exCb;
+          const exSt = st.exercises[exId];
+          exSt.done = e.target.checked;
+          if (exSt.done) {
+            exSt.sets = exSt.sets.map(() => true);
+          } else {
+            exSt.sets = exSt.sets.map(() => false);
+          }
+          saveState();
+          renderAll();
+        });
+      });
+
+      main.querySelectorAll('.set-dot-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const exId = btn.dataset.exId;
+          const idx = Number(btn.dataset.setIdx);
+          const exSt = st.exercises[exId];
+          exSt.sets[idx] = !exSt.sets[idx];
+          exSt.done = exSt.sets.every(Boolean);
+          saveState();
+          renderAll();
+        });
+      });
+
+      main.querySelectorAll('.ex-note-input').forEach((inp) => {
+        inp.addEventListener('input', (e) => {
+          st.exercises[e.target.dataset.exNote].note = e.target.value;
+          saveState();
+        });
+      });
+
+      main.querySelectorAll('.goto-base-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.activeTab = 'base';
+          saveState();
+          renderAll();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+      });
+
+      main.querySelectorAll('.quick-timer-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const sec = Number(btn.dataset.startTimer);
+          openDrawerWithTab('timer');
+          startRestTimer(sec);
+        });
+      });
+
+      main.querySelectorAll('.water-cb').forEach((cb) => {
+        cb.addEventListener('change', (e) => {
+          st.water[e.target.dataset.waterId] = e.target.checked;
+          saveState();
+          renderAll();
+        });
+      });
+
+      main.querySelectorAll('.protein-tag-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const val = btn.dataset.proteinOpt;
+          st.proteinTag = st.proteinTag === val ? '' : val;
+          saveState();
+          renderAll();
+        });
+      });
+
+      document.getElementById('protein-home-cb').addEventListener('change', (e) => {
+        st.proteinHome = e.target.checked;
+        saveState();
+        renderAll();
+      });
+
+      document.getElementById('sleep-time-cb').addEventListener('change', (e) => {
+        st.sleepTimeOk = e.target.checked;
+        saveState();
+        renderAll();
+      });
+
+      document.getElementById('wake-time-cb').addEventListener('change', (e) => {
+        st.wakeTimeOk = e.target.checked;
+        saveState();
+        renderAll();
+      });
+    }
+
+    function renderAll() {
+      renderHeader();
+      const main = document.getElementById('app-main');
+      if (state.activeTab === 'base') {
+        renderBasePage(main);
+      } else {
+        renderDayPage(main, state.activeTab);
+      }
+    }
+
+    // ==============================
+    // 8. 重置彈窗邏輯
+    // ==============================
+    document.getElementById('cancel-reset-btn').addEventListener('click', () => {
+      document.getElementById('reset-modal').classList.add('hidden');
+      document.getElementById('reset-modal').classList.remove('flex');
+    });
+    document.getElementById('confirm-reset-btn').addEventListener('click', () => {
+      localStorage.removeItem(STORAGE_KEY);
+      state = createEmptyState();
+      saveState();
+      document.getElementById('reset-modal').classList.add('hidden');
+      document.getElementById('reset-modal').classList.remove('flex');
+      renderAll();
+      showToast('已重置第一週所有紀錄');
+    });
+
+    // ==============================
+    // 9. 浮動工具列（倒數計時器 ＋ 4秒離心節拍）
+    // ==============================
+    let audioCtx = null;
+    function playBeep(freq = 660, duration = 0.12, type = 'sine') {
+      try {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.18, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {
+        // 忽略音訊阻擋
+      }
+    }
+
+    let drawerExpanded = false;
+    const drawerBody = document.getElementById('drawer-body');
+    const expandArrowBtn = document.getElementById('expand-arrow-btn');
+    const floatingBox = document.querySelector('#floating-tool > div > div');
+
+    function setDrawerOpen(open) {
+      drawerExpanded = open;
+      drawerBody.classList.toggle('hidden', !open);
+      expandArrowBtn.textContent = open ? '▼ 收合' : '▲ 展開';
+    }
+
+    function openDrawerWithTab(tab) {
+      setDrawerOpen(true);
+      const isTimer = tab === 'timer';
+      document.getElementById('panel-timer').classList.toggle('hidden', !isTimer);
+      document.getElementById('panel-tempo').classList.toggle('hidden', isTimer);
+      document.getElementById('tool-tab-timer').className = isTimer
+        ? 'py-1.5 rounded-lg text-xs font-bold bg-white text-[#1E3A8A] shadow-sm transition'
+        : 'py-1.5 rounded-lg text-xs font-bold text-white/80 hover:text-white transition';
+      document.getElementById('tool-tab-tempo').className = !isTimer
+        ? 'py-1.5 rounded-lg text-xs font-bold bg-white text-[#1E3A8A] shadow-sm transition'
+        : 'py-1.5 rounded-lg text-xs font-bold text-white/80 hover:text-white transition';
+    }
+
+    document.getElementById('toggle-drawer-btn').addEventListener('click', () => setDrawerOpen(!drawerExpanded));
+    expandArrowBtn.addEventListener('click', () => setDrawerOpen(!drawerExpanded));
+    document.getElementById('tool-tab-timer').addEventListener('click', () => openDrawerWithTab('timer'));
+    document.getElementById('tool-tab-tempo').addEventListener('click', () => openDrawerWithTab('tempo'));
+
+    // --- 倒數計時器 ---
+    let timerSeconds = 90;
+    let timerRunning = false;
+    let timerInterval = null;
+
+    function formatTime(sec) {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function updateTimerUI() {
+      const formatted = formatTime(timerSeconds);
+      document.getElementById('timer-display').textContent = formatted;
+      document.getElementById('timer-start-btn').textContent = timerRunning ? '暫停' : '開始';
+      document.getElementById('mini-tool-summary').textContent = timerRunning
+        ? `⏱️ 計時中：${formatted}`
+        : `工具箱：倒數計時 ${formatted} / 4秒節拍`;
+    }
+
+    function stopRestTimer() {
+      timerRunning = false;
+      clearInterval(timerInterval);
+      timerInterval = null;
+      updateTimerUI();
+    }
+
+    function startRestTimer(overrideSec) {
+      floatingBox.classList.remove('timer-finished');
+      if (typeof overrideSec === 'number') {
+        timerSeconds = overrideSec;
+        stopRestTimer();
+      }
+      if (timerSeconds <= 0) timerSeconds = 90;
+      timerRunning = true;
+      updateTimerUI();
+      clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        timerSeconds--;
+        if (timerSeconds <= 0) {
+          timerSeconds = 0;
+          stopRestTimer();
+          floatingBox.classList.add('timer-finished');
+          playBeep(880, 0.25, 'triangle');
+          setTimeout(() => playBeep(1046, 0.35, 'triangle'), 260);
+          if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+          showToast('⏰ 休息時間到！下一組準備');
+          setTimeout(() => floatingBox.classList.remove('timer-finished'), 2600);
+        } else {
+          updateTimerUI();
+        }
+      }, 1000);
+    }
+
+    document.getElementById('timer-start-btn').addEventListener('click', () => {
+      if (timerRunning) stopRestTimer();
+      else startRestTimer();
+    });
+    document.getElementById('timer-reset-btn').addEventListener('click', () => {
+      stopRestTimer();
+      floatingBox.classList.remove('timer-finished');
+      timerSeconds = 90;
+      updateTimerUI();
+    });
+    document.querySelectorAll('.preset-sec-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        startRestTimer(Number(btn.dataset.sec));
+      });
+    });
+
+    // --- 4 秒離心節拍引導 ---
+    // 每個循環 6 拍（秒）：下放 4, 3, 2, 1 → 停住 1 秒 → 爆發起！
+    const TEMPO_SEQUENCE = [
+      { num: '4', label: '慢速下放', color: '#F97316', ringPct: 1.0, freq: 440 },
+      { num: '3', label: '慢速下放', color: '#F97316', ringPct: 0.75, freq: 440 },
+      { num: '2', label: '慢速下放', color: '#F97316', ringPct: 0.5, freq: 440 },
+      { num: '1', label: '慢速下放', color: '#F97316', ringPct: 0.25, freq: 440 },
+      { num: '停', label: '停住 1 秒', color: '#FACC15', ringPct: 0.15, freq: 523 },
+      { num: '起', label: '爆發起！', color: '#10B981', ringPct: 1.0, freq: 784 },
+    ];
+    let tempoRunning = false;
+    let tempoInterval = null;
+    let tempoStep = 0;
+    let tempoCurrentRep = 0;
+
+    function updateTempoUI(stepObj) {
+      const target = Math.max(1, Number(document.getElementById('tempo-target-reps').value) || 8);
+      document.getElementById('tempo-rep-progress').textContent = `${tempoCurrentRep} / ${target}`;
+      const ring = document.getElementById('tempo-ring');
+      const C = 213.6;
+      if (stepObj) {
+        document.getElementById('tempo-num').textContent = stepObj.num;
+        document.getElementById('tempo-phase-label').textContent = stepObj.label;
+        document.getElementById('tempo-phase-label').style.color = stepObj.color;
+        ring.setAttribute('stroke', stepObj.color);
+        ring.setAttribute('stroke-dashoffset', String(C * (1 - stepObj.ringPct)));
+      } else {
+        document.getElementById('tempo-num').textContent = '4';
+        document.getElementById('tempo-phase-label').textContent = '準備開始';
+        document.getElementById('tempo-phase-label').style.color = '#FDBA74';
+        ring.setAttribute('stroke', '#F97316');
+        ring.setAttribute('stroke-dashoffset', '0');
+      }
+      document.getElementById('tempo-start-btn').textContent = tempoRunning ? '暫停節拍' : '開始節拍引導';
+    }
+
+    function stopTempo() {
+      tempoRunning = false;
+      clearInterval(tempoInterval);
+      tempoInterval = null;
+      updateTempoUI(null);
+    }
+
+    document.getElementById('tempo-start-btn').addEventListener('click', () => {
+      if (tempoRunning) {
+        stopTempo();
+        return;
+      }
+      tempoRunning = true;
+      tempoStep = 0;
+      const tick = () => {
+        const target = Math.max(1, Number(document.getElementById('tempo-target-reps').value) || 8);
+        const stepObj = TEMPO_SEQUENCE[tempoStep];
+        playBeep(stepObj.freq, stepObj.num === '起' ? 0.2 : 0.09, 'sine');
+        if (tempoStep === TEMPO_SEQUENCE.length - 1) {
+          tempoCurrentRep++;
+        }
+        updateTempoUI(stepObj);
+        document.getElementById('mini-tool-summary').textContent = `🎵 離心節拍：${stepObj.label}（${tempoCurrentRep}/${target}）`;
+
+        if (tempoStep === TEMPO_SEQUENCE.length - 1 && tempoCurrentRep >= target) {
+          stopTempo();
+          showToast('🔥 節拍循環完成！');
+          return;
+        }
+        tempoStep = (tempoStep + 1) % TEMPO_SEQUENCE.length;
+      };
+      tick();
+      tempoInterval = setInterval(tick, 1000);
+    });
+
+    document.getElementById('tempo-reset-btn').addEventListener('click', () => {
+      stopTempo();
+      tempoCurrentRep = 0;
+      tempoStep = 0;
+      updateTempoUI(null);
+      updateTimerUI();
+    });
+
+    // 初始化渲染
+    updateTimerUI();
+    renderAll();
+  </script>
+</body>
+</html>
